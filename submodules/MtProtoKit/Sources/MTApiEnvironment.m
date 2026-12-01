@@ -839,6 +839,9 @@ NSString *suffix = @"";
     result.tcpPayloadPrefix = self.tcpPayloadPrefix;
     result.datacenterAddressOverrides = self.datacenterAddressOverrides;
     result.accessHostOverride = self.accessHostOverride;
+    result.customServerPublicKey = self.customServerPublicKey;
+    result.datacenterOptionsLocked = self.datacenterOptionsLocked;
+    result.datacenterStateReset = self.datacenterStateReset;
     result->_socksProxySettings = self.socksProxySettings;
     result->_networkSettings = self.networkSettings;
     result->_systemCode = self.systemCode;
@@ -866,6 +869,9 @@ NSString *suffix = @"";
     result.tcpPayloadPrefix = self.tcpPayloadPrefix;
     result.datacenterAddressOverrides = self.datacenterAddressOverrides;
     result.accessHostOverride = self.accessHostOverride;
+    result.customServerPublicKey = self.customServerPublicKey;
+    result.datacenterOptionsLocked = self.datacenterOptionsLocked;
+    result.datacenterStateReset = self.datacenterStateReset;
     
     [result _updateApiInitializationHash];
     
@@ -890,6 +896,9 @@ NSString *suffix = @"";
     result.tcpPayloadPrefix = self.tcpPayloadPrefix;
     result.datacenterAddressOverrides = self.datacenterAddressOverrides;
     result.accessHostOverride = self.accessHostOverride;
+    result.customServerPublicKey = self.customServerPublicKey;
+    result.datacenterOptionsLocked = self.datacenterOptionsLocked;
+    result.datacenterStateReset = self.datacenterStateReset;
     
     [result _updateApiInitializationHash];
     
@@ -914,6 +923,9 @@ NSString *suffix = @"";
     result.tcpPayloadPrefix = self.tcpPayloadPrefix;
     result.datacenterAddressOverrides = self.datacenterAddressOverrides;
     result.accessHostOverride = self.accessHostOverride;
+    result.customServerPublicKey = self.customServerPublicKey;
+    result.datacenterOptionsLocked = self.datacenterOptionsLocked;
+    result.datacenterStateReset = self.datacenterStateReset;
     
     [result _updateApiInitializationHash];
     
@@ -938,6 +950,9 @@ NSString *suffix = @"";
     result.tcpPayloadPrefix = self.tcpPayloadPrefix;
     result.datacenterAddressOverrides = self.datacenterAddressOverrides;
     result.accessHostOverride = self.accessHostOverride;
+    result.customServerPublicKey = self.customServerPublicKey;
+    result.datacenterOptionsLocked = self.datacenterOptionsLocked;
+    result.datacenterStateReset = self.datacenterStateReset;
     
     [result _updateApiInitializationHash];
     

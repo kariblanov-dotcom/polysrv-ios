@@ -10,19 +10,19 @@ import AccountContext
 import WalletContext
 
 private let baseTelegramMePaths = [
+    "stormgram",
     "telegram.me",
     "t.me", "telegram.dog"
 ]
 private let telegramWebShortLinkHosts = [
-    "a.t.me", 
-    "k.t.me",
-    "z.t.me"
+    "a.stormgram", "k.stormgram", "z.stormgram",
+    "a.t.me", "k.t.me", "z.t.me"
 ]
 private let baseTelegraPhPaths = [
     "telegra.ph/",
     "te.legra.ph/",
     "graph.org/",
-    "t.me/iv?",
+    "stormgram/iv?",
     "telegram.org/blog/",
     "telegram.org/tour/"
 ]
@@ -282,7 +282,7 @@ public func parseInternalUrl(sharedContext: SharedAccountContext, context: Accou
                             }
                         }
                         if let _ = url {
-                            return .internalInstantView(url: "https://t.me/\(query)")
+                            return .internalInstantView(url: "https://stormgram/\(query)")
                         }
                     } else if peerName == "contact" {
                         var code: String?
@@ -344,7 +344,7 @@ public func parseInternalUrl(sharedContext: SharedAccountContext, context: Accou
                             }
                         }
                         if let _ = token {
-                            return .oauth(url: "https://t.me/\(query)")
+                            return .oauth(url: "https://stormgram/\(query)")
                         }
                     } else {
                         if let value = queryItems.first(where: { $0.name == "free" })?.value, !value.isEmpty {
@@ -870,7 +870,7 @@ private enum ResolveInternalUrlResult {
 //
 // A link whose target message *is* the topic's root message (`messageId.id == threadId`) addresses
 // the topic itself, not a message within it — that is the canonical topic link, e.g.
-// `t.me/<name>/<threadId>` or `t.me/c/<channelId>/<threadId>`. Resolving it to a specific message
+// `stormgram/<name>/<threadId>` or `stormgram/c/<channelId>/<threadId>`. Resolving it to a specific message
 // would pin the history anchor to the topic's very first message, so the topic would always open at
 // its oldest message instead of at the unread position. Returning `.replyThread` leaves the anchor
 // unset, which lets it fall back to `maxReadIncomingMessageId`.
@@ -914,7 +914,7 @@ private func resolveInternalUrl(context: AccountContext, url: ParsedInternalUrl)
         case let .premiumOffer(reference):
             return .single(.result(.premiumOffer(reference: reference)))
         case let .sendGrams(queryItems):
-            var walletUrl = URLComponents(string: "https://t.me/sendgrams")!
+            var walletUrl = URLComponents(string: "https://stormgram/sendgrams")!
             walletUrl.queryItems = queryItems
             walletUrl.percentEncodedQuery = walletUrl.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
             if let value = walletUrl.string, WalletContext.isTonConnectUrl(value) {
@@ -1549,7 +1549,7 @@ public func parseProxyUrl(sharedContext: SharedAccountContext, url: String) -> (
             }
         }
     }
-    if let parsedUrl = URL(string: url), parsedUrl.scheme == "tg", let host = parsedUrl.host, let query = parsedUrl.query {
+    if let parsedUrl = URL(string: url), parsedUrl.scheme == "stormgram", let host = parsedUrl.host, let query = parsedUrl.query {
         if let internalUrl = parseInternalUrl(sharedContext: sharedContext, context: nil, query: host + "?" + query), case let .proxy(host, port, username, password, secret) = internalUrl {
             return (host, port, username, password, secret)
         }
@@ -1570,7 +1570,7 @@ public func parseStickerPackUrl(sharedContext: SharedAccountContext, url: String
             }
         }
     }
-    if let parsedUrl = URL(string: url), parsedUrl.scheme == "tg", let host = parsedUrl.host, let query = parsedUrl.query {
+    if let parsedUrl = URL(string: url), parsedUrl.scheme == "stormgram", let host = parsedUrl.host, let query = parsedUrl.query {
         if let internalUrl = parseInternalUrl(sharedContext: sharedContext, context: nil, query: host + "?" + query), case let .stickerPack(name, _) = internalUrl {
             return name
         }
@@ -1591,7 +1591,7 @@ public func parseWallpaperUrl(sharedContext: SharedAccountContext, url: String) 
             }
         }
     }
-    if let parsedUrl = URL(string: url), parsedUrl.scheme == "tg", let host = parsedUrl.host, let query = parsedUrl.query {
+    if let parsedUrl = URL(string: url), parsedUrl.scheme == "stormgram", let host = parsedUrl.host, let query = parsedUrl.query {
         if let internalUrl = parseInternalUrl(sharedContext: sharedContext, context: nil, query: host + "?" + query), case let .wallpaper(wallpaper) = internalUrl {
             return wallpaper
         }
@@ -1612,7 +1612,7 @@ public func parseAdUrl(sharedContext: SharedAccountContext, context: AccountCont
             }
         }
     }
-    if let parsedUrl = URL(string: url), parsedUrl.scheme == "tg", let host = parsedUrl.host, let query = parsedUrl.query {
+    if let parsedUrl = URL(string: url), parsedUrl.scheme == "stormgram", let host = parsedUrl.host, let query = parsedUrl.query {
         if let internalUrl = parseInternalUrl(sharedContext: sharedContext, context: context, query: host + "?" + query), case .peer = internalUrl {
             return internalUrl
         }
@@ -1702,6 +1702,49 @@ public func resolveUrlImpl(context: AccountContext, peerId: EnginePeer.Id?, url:
             
             if isTelegramWebShortLink(url) {
                 return .single(.result(.externalUrl(url)))
+            }
+
+            let customSchemes = ["stormgram://"]
+            for customScheme in customSchemes {
+                if url.lowercased().hasPrefix(customScheme) {
+                    var query = String(url[url.index(url.startIndex, offsetBy: customScheme.count)...])
+                    if query.hasPrefix("resolve?") || query.hasPrefix("resolve/?") {
+                        if let questionIndex = query.range(of: "?")?.upperBound {
+                            let paramsString = String(query[questionIndex...])
+                            var params: [String: String] = [:]
+                            for param in paramsString.components(separatedBy: "&") {
+                                let parts = param.components(separatedBy: "=")
+                                if parts.count == 2 {
+                                    params[parts[0]] = parts[1]
+                                }
+                            }
+                            if let domain = params["domain"] {
+                                var rebuilt = domain
+                                if let start = params["start"] {
+                                    rebuilt += "?start=\(start)"
+                                } else if let post = params["post"] {
+                                    rebuilt += "/\(post)"
+                                }
+                                query = rebuilt
+                            }
+                        }
+                    }
+                    if let internalUrl = parseInternalUrl(sharedContext: context.sharedContext, context: context, query: query) {
+                        return resolveInternalUrl(context: context, url: internalUrl)
+                        |> map { result -> ResolveUrlResult in
+                            switch result {
+                            case .progress:
+                                return .progress
+                            case let .result(resolved):
+                                if let resolved = resolved {
+                                    return .result(resolved)
+                                } else {
+                                    return .result(.externalUrl(url))
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             for basePath in baseTelegramMePaths {

@@ -10,7 +10,7 @@ final class UrlWhitelistTests: XCTestCase {
             "https://telegram.org\u{2044}test\u{2044}@evil.org", // U+2044 FRACTION SLASH is not a slash
             "https://telegram.org@evil.org",
             "https://telegram.org:443@evil.org",
-            "HTTPS://t.me@evil.org",
+            "HTTPS://stormgram@evil.org",
             // No scheme: the opener supplies "http://", so these still open evil.org.
             "telegram.org\u{2215}test\u{2215}@evil.org",
             "telegram.org:443@evil.org",
@@ -39,8 +39,8 @@ final class UrlWhitelistTests: XCTestCase {
             "tel:t.me:443@evil.org",
             "TEL:t.me:443@evil.org",
             "calshow:t.me@evil.org",
-            "tg://resolve?domain=durov",
-            "t.me/durov",
+            "stormgram://resolve?domain=durov",
+            "stormgram/durov",
             "https://evil.org",
         ]
         for url in urls {
@@ -75,7 +75,7 @@ final class UrlWhitelistTests: XCTestCase {
     func testRemovingTheLoginPartKeepsTheRestOfTheAddress() {
         let cases: [(String, String)] = [
             ("https://telegram.org\u{2215}test\u{2215}@evil.org", "https://evil.org"),
-            ("https://t.me:durov@evil.org/login?next=1#top", "https://evil.org/login?next=1#top"),
+            ("https://stormgram:durov@evil.org/login?next=1#top", "https://evil.org/login?next=1#top"),
             ("telegram.org:443@evil.org/path", "http://evil.org/path"),
         ]
         for (url, shown) in cases {
@@ -90,7 +90,7 @@ final class UrlWhitelistTests: XCTestCase {
     // Menus and prompts that name a link show where it really goes, and leave every other link's text alone.
     func testDisplayUrlRevealsOnlyALoginPart() {
         XCTAssertEqual(displayUrlRevealingLoginPart("https://telegram.org\u{2215}test\u{2215}@evil.org"), "https://evil.org")
-        XCTAssertEqual(displayUrlRevealingLoginPart("https://t.me@evil.org/login"), "https://evil.org/login")
+        XCTAssertEqual(displayUrlRevealingLoginPart("https://stormgram@evil.org/login"), "https://evil.org/login")
         XCTAssertNil(displayUrlRevealingLoginPart("https://telegram.org/test/@evil.org"))
         XCTAssertNil(displayUrlRevealingLoginPart("mailto:user@example.com"))
         XCTAssertNil(displayUrlRevealingLoginPart("#section"))
@@ -99,7 +99,7 @@ final class UrlWhitelistTests: XCTestCase {
     // An accepted prompt lets exactly one following open of the same address through without asking again.
     func testAcceptedConfirmationIsConsumedOnce() {
         guard let accepted = externalUrlWithLoginPart("https://telegram.org@confirmed.example"),
-              let other = externalUrlWithLoginPart("https://t.me@confirmed.example") else {
+              let other = externalUrlWithLoginPart("https://stormgram@confirmed.example") else {
             XCTFail()
             return
         }

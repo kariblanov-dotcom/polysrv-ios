@@ -146,16 +146,50 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                     if let strings = strings {
                         strongSelf.presentationData = strongSelf.presentationData.withStrings(strings)
                     }
-                    let masterDatacenterId = strongSelf.account.masterDatacenterId
-                    let isTestingEnvironment = strongSelf.account.testingEnvironment
-                    
-                    let countryCode = AuthorizationSequenceCountrySelectionController.defaultCountryCode()
-                    
-                    let _ = strongSelf.engine.auth.setState(state: UnauthorizedAccountState(isTestingEnvironment: isTestingEnvironment, masterDatacenterId: masterDatacenterId, contents: .phoneEntry(countryCode: countryCode, number: ""))).startStandalone()
+                    strongSelf.polySrvProceedToLogin()
                 }
             }
         }
         return controller
+    }
+    
+    private func polySrvProceedToLogin() {
+        // StormGram: auto-select our server for login/add-account.
+        let serverId = PolySrvServers.shared.defaultServer()?.id ?? "stormgram"
+        self.polySrvApplyAndContinue(serverId: serverId)
+    }
+    
+    // The add/edit form, pushed on top of the picker like the app's own
+    // settings screens: a bar of its own, a back swipe, and a keyboard (a
+    // pushed controller is a real child, unlike an overlay).
+    private func polySrvPresentEditor(server: PolySrvServer?, completion: @escaping (PolySrvServer?) -> Void) {
+        let controller = PolySrvServerEditController(server: server, theme: self.presentationData.theme, completion: { saved in
+            completion(saved)
+        })
+        // Pushed on top of the picker that asked for it, so the picker stays
+        // beneath: the form's back button and its back swipe both return to it,
+        // and the picker reloads as it appears again. The window presentation it
+        // used before this had no back swipe and no bar of its own.
+        self.pushViewController(controller)
+    }
+    
+    private func polySrvApplyAndContinue(serverId: String) {
+        let _ = (self.account.polySrvApplyServer(accountManager: self.sharedContext.accountManager, serverId: serverId)
+        |> deliverOnMainQueue).startStrict(next: { [weak self] updated in
+            guard let strongSelf = self else {
+                return
+            }
+            strongSelf.account = updated
+            strongSelf.inAppPurchaseManager = InAppPurchaseManager(engine: .unauthorized(strongSelf.engine))
+            strongSelf.polySrvSetPhoneEntryState()
+        })
+    }
+    
+    private func polySrvSetPhoneEntryState() {
+        let masterDatacenterId = self.account.masterDatacenterId
+        let isTestingEnvironment = self.account.testingEnvironment
+        let countryCode = AuthorizationSequenceCountrySelectionController.defaultCountryCode()
+        let _ = self.engine.auth.setState(state: UnauthorizedAccountState(isTestingEnvironment: isTestingEnvironment, masterDatacenterId: masterDatacenterId, contents: .phoneEntry(countryCode: countryCode, number: ""))).startStandalone()
     }
     
     private func phoneEntryController(countryCode: Int32, number: String, splashController: AuthorizationSequenceSplashController?) -> AuthorizationSequencePhoneEntryController {
@@ -181,7 +215,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         transaction.removeAuth()
                     }).startStandalone()
                 } else {
-                    let _ = strongSelf.engine.auth.setState(state: UnauthorizedAccountState(isTestingEnvironment: strongSelf.account.testingEnvironment, masterDatacenterId: strongSelf.account.masterDatacenterId, contents: .empty)).startStandalone()
+                    strongSelf.polySrvProceedToLogin()
                 }
             })
             if let splashController = splashController {
@@ -1261,9 +1295,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                     }
                 case let .phoneEntry(countryCode, number):
                     var controllers: [ViewController] = []
-                    if !self.otherAccountPhoneNumbers.1.isEmpty {
-                        controllers.append(self.splashController())
-                    }
+                    controllers.append(self.splashController())
                     var previousSplashController: AuthorizationSequenceSplashController?
                     for c in self.viewControllers {
                         if let c = c as? AuthorizationSequenceSplashController {

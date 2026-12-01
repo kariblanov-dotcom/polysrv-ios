@@ -142,19 +142,22 @@ public func logoutOptionsController(context: AccountContext, navigationControlle
         |> take(1)
         |> deliverOnMainQueue
         ).start(next: { accountAndPeer, accountsAndPeers in
-            var maximumAvailableAccounts: Int = 3
-            if accountAndPeer?.1.isPremium == true && !context.account.testingEnvironment {
-                maximumAvailableAccounts = 4
+            // PolySRV: the cap is desktop's and counts every server: 20
+            // accounts, one more for each premium account, 50 at most.
+            var premiumCount: Int = 0
+            if !context.account.testingEnvironment && accountAndPeer?.1.isPremium == true {
+                premiumCount += 1
             }
             var count: Int = 1
             for (accountContext, peer, _) in accountsAndPeers {
                 if !accountContext.account.testingEnvironment {
                     if peer.isPremium {
-                        maximumAvailableAccounts = 4
+                        premiumCount += 1
                     }
                     count += 1
                 }
             }
+            let maximumAvailableAccounts = PolySrvServers.maximumAccountCount(premiumCount: premiumCount)
             
             if count >= maximumAvailableAccounts {
                 var replaceImpl: ((ViewController) -> Void)?

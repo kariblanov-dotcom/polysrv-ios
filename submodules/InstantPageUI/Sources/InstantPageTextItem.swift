@@ -1179,7 +1179,7 @@ private func attributedStringForRichTextContent(_ text: RichText, styleStack: In
             styleStack.pop()
             return result
         case let .textTonAddress(text):
-            var components = URLComponents(string: "https://t.me/sendgrams")!
+            var components = URLComponents(string: "https://stormgram/sendgrams")!
             components.queryItems = [URLQueryItem(name: "to", value: text.plainText)]
             styleStack.push(.link(false))
             let result = attributedStringForRichText(text, styleStack: styleStack, url: InstantPageUrlItem(url: components.string!, webpageId: nil), inlineButtonMaxWidth: inlineButtonMaxWidth, formatDate: formatDate, quoteSource: quoteSource)
@@ -1302,7 +1302,7 @@ private func attributedStringForRichTextContent(_ text: RichText, styleStack: In
             // no tap — and that is the common case, not an edge case:
             // `ChatInputContentInstantPage.richText(from:)` emits `format: nil` for every
             // client-composed rich message (`ChatInputInlineEntity.date` carries only the timestamp,
-            // as does the `tg://timestamp` Document marker and `GenerateTextEntities`), and the wire
+            // as does the `stormgram://timestamp` Document marker and `GenerateTextEntities`), and the wire
             // maps `flags == 0` to nil as well.
             //
             // `.link(false)` is colour-only (no underline), the same push the mention / hashtag /

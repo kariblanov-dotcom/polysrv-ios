@@ -175,7 +175,12 @@ public final class PolySrvServers {
         return "\(id.int64)"
     }
 
-    /// The server an account talks to, or nil for the official Telegram cloud.
+    /// The default server used when an account has no explicit binding.
+    public func defaultServer() -> PolySrvServer? {
+        return self.server(id: "stormgram") ?? self.allServers().first(where: { !$0.isTelegram })
+    }
+
+    /// The server an account talks to. Defaults to StormGram when unbound.
     public func server(forAccount id: AccountRecordId) -> PolySrvServer? {
         self.lock.lock()
         let key = self.accountKey(id)
@@ -195,7 +200,7 @@ public final class PolySrvServers {
         if let pending = pending, pendingOwner == nil || pendingOwner == key, let server = self.server(id: pending) {
             return server
         }
-        return nil
+        return self.defaultServer()
     }
 
     /// The scope an account's network is bound to, from its own binding only.
@@ -206,7 +211,10 @@ public final class PolySrvServers {
         self.lock.lock()
         let bound = self.bindings[self.accountKey(id)]
         self.lock.unlock()
-        return PolySrvServers.scope(for: bound.flatMap { self.server(id: $0) })
+        if let bound = bound, let server = self.server(id: bound) {
+            return PolySrvServers.scope(for: server)
+        }
+        return PolySrvServers.scope(for: self.defaultServer())
     }
 
     /// The name to group an account under, in the account lists. The official
@@ -219,7 +227,7 @@ public final class PolySrvServers {
         if let bound = bound, let server = self.server(id: bound) {
             return server.name
         }
-        return self.allServers().first(where: { $0.isTelegram })?.name ?? "Telegram"
+        return self.defaultServer()?.name ?? "StormGram"
     }
 
     public func setServer(id: String, forAccount accountId: AccountRecordId) {

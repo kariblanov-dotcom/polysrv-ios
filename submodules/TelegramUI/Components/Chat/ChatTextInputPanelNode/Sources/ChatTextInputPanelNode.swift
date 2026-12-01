@@ -5664,7 +5664,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
 
         // STRUCTURAL markdown must be claimed BEFORE the emoji-marker reattach below. A text selection
         // copied out of a rich-message bubble is markdown that can carry BOTH structure (`# `, `> `, `- `)
-        // AND `[<alt>](tg://emoji?id=…)` emoji markers; with the reattach first it claimed every such
+        // AND `[<alt>](stormgram://emoji?id=…)` emoji markers; with the reattach first it claimed every such
         // paste, producing live emoji beside LITERAL `#`/`>` characters — the headings and quotes silently
         // lost. The markdown parser decodes the emoji markers itself (`BrowserMarkdown` maps them to
         // `RichText.textCustomEmoji`), so it is strictly the more faithful reader for that text.
@@ -5679,12 +5679,12 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         }
 
         // Rich-message markdown copied to the clipboard is plain text containing
-        // `[<alt>](tg://emoji?id=<fileId>)` emoji markers (no RTF/private type).
+        // `[<alt>](stormgram://emoji?id=<fileId>)` emoji markers (no RTF/private type).
         // Reattach those markers as live custom-emoji attributes so the field
         // shows the animated emoji (matching the edit-load reconstruction). Only
         // taken when a marker actually converted, so ordinary text pastes are
         // unaffected and fall through to default paste.
-        if attributedString == nil, let plainText = pasteboard.string, plainText.contains("tg://emoji?id=") {
+        if attributedString == nil, let plainText = pasteboard.string, plainText.contains("stormgram://emoji?id=") {
             let reattached = chatInputTextWithReattachedCustomEmoji(plainText)
             if reattached.string != plainText {
                 attributedString = reattached

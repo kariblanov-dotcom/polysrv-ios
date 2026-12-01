@@ -91,6 +91,9 @@ public struct RustNetworkEngineFactory: NetworkEngineFactory {
             rustEngineImportantLog("[MTProtoRust] declined: engine is unavailable")
             return nil
         }
+        if let customKey = apiEnvironment.customServerPublicKey, !customKey.isEmpty {
+            return RustNetworkEngine(runtime: runtime, context: context, serverPublicKeys: [customKey])
+        }
         return RustNetworkEngine(runtime: runtime, context: context)
     }
 }

@@ -17,6 +17,7 @@ import LegacyUI
 import ChatListUI
 import PeerInfoUI
 import SettingsUI
+import AuthorizationUI
 import PasscodeUI
 import UrlHandling
 import LegacyMediaPickerUI
@@ -740,19 +741,22 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 struct AccountPeerKey: Hashable {
                     let peerId: EnginePeer.Id
                     let isTestingEnvironment: Bool
+                    // PolySRV: the same user id on two servers is two
+                    // accounts, and both have to be kept.
+                    let polySrvScope: String
                 }
                 
                 var existingAccountPeerKeys = Set<AccountPeerKey>()
                 for accountRecord in addedAccounts {
                     if let account = accountRecord.1 {
-                        if existingAccountPeerKeys.contains(AccountPeerKey(peerId: account.peerId, isTestingEnvironment: account.testingEnvironment)) {
+                        if existingAccountPeerKeys.contains(AccountPeerKey(peerId: account.peerId, isTestingEnvironment: account.testingEnvironment, polySrvScope: PolySrvServers.shared.boundScope(forAccount: accountRecord.0))) {
                             let _ = accountManager.transaction({ transaction in
                                 transaction.updateRecord(accountRecord.0, { _ in
                                     return nil
                                 })
                             }).start()
                         } else {
-                            existingAccountPeerKeys.insert(AccountPeerKey(peerId: account.peerId, isTestingEnvironment: account.testingEnvironment))
+                            existingAccountPeerKeys.insert(AccountPeerKey(peerId: account.peerId, isTestingEnvironment: account.testingEnvironment, polySrvScope: PolySrvServers.shared.boundScope(forAccount: accountRecord.0)))
                             if let index = self.activeAccountsValue?.accounts.firstIndex(where: { $0.0 == account.id }) {
                                 self.activeAccountsValue?.accounts.remove(at: index)
                                 self.managedAccountDisposables.set(nil, forKey: account.id)
@@ -817,6 +821,17 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     self.activeAccountsPromise.set(.single(self.activeAccountsValue!))
                     
                     self.performAccountSettingsImportIfNecessary()
+                    
+                    // PolySRV: drop the bindings of accounts that no longer exist,
+                    // so a server the published list no longer carries does not linger
+                    // just because a dead account still named it. The account that is
+                    // still authorizing is kept: it is not in `accounts` yet, and
+                    // pruning it would drop the binding its login is on.
+                    var polySrvKeeping = Set(self.activeAccountsValue!.accounts.map { $0.0 })
+                    if let polySrvAuthId = self.activeAccountsValue!.currentAuth?.id {
+                        polySrvKeeping.insert(polySrvAuthId)
+                    }
+                    PolySrvServers.shared.pruneAccounts(keeping: polySrvKeeping)
                 }
                 
                 if self.activeAccountsValue!.primary == nil && self.activeAccountsValue!.currentAuth == nil {
@@ -1779,8 +1794,65 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func beginNewAuth(testingEnvironment: Bool) {
+        if let activeAccounts = self.activeAccountsValue, activeAccounts.primary != nil {
+            self.polySrvPickServerForNewAuth(testingEnvironment: testingEnvironment)
+            return
+        }
+        self.polySrvCreateAuth(testingEnvironment: testingEnvironment)
+    }
+    
+    // PolySRV: the pending selection this records is consumed by the new
+    // account's first network (PolySrvServers.bindPendingIfNeeded), so the
+    // account is born on the chosen server and never falls back to the
+    // official cloud silently.
+    private func polySrvPickServerForNewAuth(testingEnvironment: Bool) {
+        let theme = self.currentPresentationData.with { $0 }.theme
+        let environment = PolySrvServerPickerEnvironment(confirmDeletion: { [weak self] text, action in
+            guard let self = self else {
+                return
+            }
+            // Present through the root NavigationController's global overlay: the
+            // picker is shown there, and a plain present(in: .window(.root)) is a local
+            // overlay that Display renders below the global one, hidden behind it.
+            (self.mainWindow?.viewController as? NavigationController)?.presentOverlay(controller: textAlertController(sharedContext: self, title: nil, text: text, actions: [TextAlertAction(type: .genericAction, title: "Delete", action: action), TextAlertAction(type: .defaultAction, title: "Cancel", action: {})]), inGlobal: true, blockInteraction: true)
+        }, logOut: { [weak self] accountId in
+            guard let self = self else {
+                return
+            }
+            let _ = logoutFromAccount(id: accountId, accountManager: self.accountManager, alreadyLoggedOutRemotely: false).startStandalone()
+        }, presentEditor: { [weak self] server, completion in
+            guard let self = self else {
+                return
+            }
+            // Pushed on top of the picker that asked for it, so the form's back
+            // button and its back swipe both return to the picker, which stays
+            // beneath and reloads as it appears again.
+            let editor = PolySrvServerEditController(server: server, theme: theme, completion: { saved in
+                completion(saved)
+            })
+            (self.mainWindow?.viewController as? NavigationController)?.pushViewController(editor)
+        })
+        // Pushed, like the app's own settings screens, so it has the app's
+        // navigation bar and the interactive back swipe.
+        let picker = PolySrvServerSelectController(servers: PolySrvServers.shared.allServers(), theme: theme, leftButtonTitle: "Back", environment: environment, onSelect: { [weak self] server in
+            guard let self = self else {
+                return
+            }
+            Logger.shared.log("PolySRV", "new account on server \(server.id) (\(server.endpoint))")
+            self.polySrvCreateAuth(testingEnvironment: testingEnvironment, serverId: server.id)
+        })
+        (self.mainWindow?.viewController as? NavigationController)?.pushViewController(picker)
+    }
+    
+    private func polySrvCreateAuth(testingEnvironment: Bool, serverId: String? = nil) {
         let _ = self.accountManager.transaction({ transaction -> Void in
-            let _ = transaction.createAuth([.environment(AccountEnvironmentAttribute(environment: testingEnvironment ? .test : .production))])
+            let polySrvAuthRecord = transaction.createAuth([.environment(AccountEnvironmentAttribute(environment: testingEnvironment ? .test : .production))])
+            // PolySRV: tie the choice to the account it was made for, so the
+            // selection is never handed to a different account (the official
+            // cloud's) that has no binding of its own.
+            if let serverId = serverId, let polySrvAuthRecord = polySrvAuthRecord {
+                PolySrvServers.shared.setPendingServer(id: serverId, forAccount: polySrvAuthRecord.id)
+            }
         }).start()
     }
     

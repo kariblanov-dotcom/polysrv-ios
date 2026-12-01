@@ -105,7 +105,7 @@ public var supportedTranslationLanguages = [
     "sw",
     "sv",
     "tl",
-    "tg",
+    "stormgram",
     "ta",
     "tt",
     "te",

@@ -48,7 +48,7 @@ final class ReplyMarkupButtonActionTests: XCTestCase {
     /// disturbed the established numbering.
     func test_existingActions_stillRoundTrip() {
         XCTAssertEqual(self.postboxRoundTrip(.text), .text)
-        XCTAssertEqual(self.postboxRoundTrip(.url("https://t.me")), .url("https://t.me"))
+        XCTAssertEqual(self.postboxRoundTrip(.url("https://stormgram")), .url("https://stormgram"))
         XCTAssertEqual(self.postboxRoundTrip(.requestPhone), .requestPhone)
         XCTAssertEqual(self.postboxRoundTrip(.requestMap), .requestMap)
         XCTAssertEqual(self.postboxRoundTrip(.openWebApp), .openWebApp)
@@ -65,7 +65,7 @@ final class ReplyMarkupButtonActionTests: XCTestCase {
     // MARK: - Api.InlineButtonType mapping (all 12 constructors)
 
     func test_inlineButtonType_url() {
-        XCTAssertEqual(self.inlineAction(.inlineButtonTypeUrl(.init(url: "https://t.me"))), .url("https://t.me"))
+        XCTAssertEqual(self.inlineAction(.inlineButtonTypeUrl(.init(url: "https://stormgram"))), .url("https://stormgram"))
     }
 
     func test_inlineButtonType_webView() {

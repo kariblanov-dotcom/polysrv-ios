@@ -39,6 +39,8 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         items[section] = []
     }
     
+    var polySrvAccountSections: [(AnyHashable, [PeerInfoScreenItem])] = []
+    
     let setPhotoTitle: String
     if let peer = data.peer, !peer.profileImageRepresentations.isEmpty {
         setPhotoTitle = presentationData.strings.Settings_ChangeProfilePhoto
@@ -118,36 +120,76 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         }
         
         if !settings.accountsAndPeers.isEmpty {
-            for (peerAccountContext, peer, badgeCount) in settings.accountsAndPeers {
-                let mappedContext = ItemListPeerItem.Context.custom(ItemListPeerItem.Context.Custom(
-                    accountPeerId: peerAccountContext.account.peerId,
-                    engine: peerAccountContext.engine,
-                    animationCache: context.animationCache,
-                    animationRenderer: context.animationRenderer,
-                    isPremiumDisabled: false,
-                    resolveInlineStickers: { fileIds in
-                        return context.engine.stickers.resolveInlineStickers(fileIds: fileIds)
-                    }
-                ))
-                let member: PeerInfoMember = .account(peer: EngineRenderedPeer(peer: peer))
-                items[.accounts]!.append(PeerInfoScreenMemberItem(id: member.id, context: mappedContext, enclosingPeer: nil, member: member, badge: badgeCount > 0 ? "\(compactNumericCountString(Int(badgeCount), decimalSeparator: presentationData.dateTimeFormat.decimalSeparator))" : nil, isAccount: true, action: { action in
-                    switch action {
-                    case .open:
-                        interaction.switchToAccount(peerAccountContext.account.id)
-                    case .remove:
-                        interaction.logoutAccount(peerAccountContext.account.id)
-                    default:
-                        break
-                    }
-                }, contextAction: { node, gesture in
-                    interaction.accountContextMenu(peerAccountContext.account.id, node, gesture)
-                }))
+            // PolySRV: one section per server, so each server is its own
+            // glass block with the server's name as the section header.
+            var polySrvGroups: [(name: String, isTelegram: Bool, entries: [(AccountContext, EnginePeer, Int32)])] = []
+            for polySrvEntry in settings.accountsAndPeers {
+                let polySrvName = PolySrvServers.shared.boundServerName(forAccount: polySrvEntry.0.account.id)
+                let polySrvIsTelegram = PolySrvServers.shared.boundScope(forAccount: polySrvEntry.0.account.id) == PolySrvServers.telegramServerId
+                if let polySrvIndex = polySrvGroups.firstIndex(where: { $0.name == polySrvName && $0.isTelegram == polySrvIsTelegram }) {
+                    polySrvGroups[polySrvIndex].entries.append(polySrvEntry)
+                } else {
+                    polySrvGroups.append((name: polySrvName, isTelegram: polySrvIsTelegram, entries: [polySrvEntry]))
+                }
+            }
+            polySrvGroups.sort { lhs, rhs in
+                if lhs.isTelegram != rhs.isTelegram {
+                    return lhs.isTelegram
+                }
+                return lhs.name < rhs.name
+            }
+            for (polySrvIndex, polySrvGroup) in polySrvGroups.enumerated() {
+                var polySrvItems: [PeerInfoScreenItem] = [PeerInfoScreenHeaderItem(id: 0, text: polySrvGroup.name)]
+                for (peerAccountContext, peer, badgeCount) in polySrvGroup.entries {
+                    let mappedContext = ItemListPeerItem.Context.custom(ItemListPeerItem.Context.Custom(
+                        accountPeerId: peerAccountContext.account.peerId,
+                        engine: peerAccountContext.engine,
+                        // The row's own account, not the screen's: the animation
+                        // cache and the sticker resolution are per account, and a
+                        // row can show an account that lives on another server
+                        // (and so in another account's media store). Resolving
+                        // against the screen's account left an emoji or gift
+                        // status with nothing to draw - the gift's particle
+                        // effect showed, its model never did.
+                        animationCache: peerAccountContext.animationCache,
+                        animationRenderer: peerAccountContext.animationRenderer,
+                        isPremiumDisabled: false,
+                        resolveInlineStickers: { fileIds in
+                            return peerAccountContext.engine.stickers.resolveInlineStickers(fileIds: fileIds)
+                        }
+                    ))
+                    let member: PeerInfoMember = .account(peer: EngineRenderedPeer(peer: peer))
+                    polySrvItems.append(PeerInfoScreenMemberItem(id: member.id, context: mappedContext, enclosingPeer: nil, member: member, badge: badgeCount > 0 ? "\(compactNumericCountString(Int(badgeCount), decimalSeparator: presentationData.dateTimeFormat.decimalSeparator))" : nil, isAccount: true, action: { action in
+                        switch action {
+                        case .open:
+                            interaction.switchToAccount(peerAccountContext.account.id)
+                        case .remove:
+                            interaction.logoutAccount(peerAccountContext.account.id)
+                        default:
+                            break
+                        }
+                    }, contextAction: { node, gesture in
+                        interaction.accountContextMenu(peerAccountContext.account.id, node, gesture)
+                    }))
+                }
+                // The last group keeps the app's normal gap before the
+                // Add Account block; only the gaps between groups are tight.
+                let polySrvSectionPrefix = polySrvIndex == polySrvGroups.count - 1 ? "polysrv-accounts-last-" : "polysrv-accounts-"
+                polySrvAccountSections.append((AnyHashable("\(polySrvSectionPrefix)\(polySrvGroup.name)-\(polySrvGroup.isTelegram)"), polySrvItems))
             }
             
             items[.accounts]!.append(PeerInfoScreenActionItem(id: 100, text: presentationData.strings.Settings_AddAccount, icon: PresentationResourcesItemList.plusIconImage(presentationData.theme), action: {
                 interaction.openSettings(.addAccount)
             }))
         }
+        
+        // PolySRV: always reachable, even with a single account, so every
+        // account from every server can be seen and switched between.
+        items[.accounts]!.append(PeerInfoScreenActionItem(id: 101, text: "All Accounts", icon: UIImage(systemName: "person.2", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20.0, weight: .regular))?.withTintColor(presentationData.theme.list.itemAccentColor, renderingMode: .alwaysOriginal), action: {
+            if let navigationController = context.sharedContext.mainWindow?.viewController as? NavigationController {
+                navigationController.pushViewController(PolySrvAccountsController(context: context))
+            }
+        }))
         
         items[.myProfile]!.append(PeerInfoScreenDisclosureItem(id: 0, text: presentationData.strings.Settings_MyProfile, icon: PresentationResourcesSettings.myProfile, action: {
             interaction.openSettings(.profile)
@@ -354,6 +396,12 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     
     var result: [(AnyHashable, [PeerInfoScreenItem])] = []
     for section in SettingsSection.allCases {
+        if section == .accounts {
+            // PolySRV: one section (one glass block) per server.
+            for polySrvAccountSection in polySrvAccountSections {
+                result.append(polySrvAccountSection)
+            }
+        }
         if let sectionItems = items[section], !sectionItems.isEmpty {
             result.append((section, sectionItems))
         }

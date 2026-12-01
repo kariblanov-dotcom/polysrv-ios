@@ -2518,7 +2518,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 }
             }
             if !found {
-                self.openUrl(url: "https://t.me/nft/\(slug)", concealed: false, external: false)
+                self.openUrl(url: "https://stormgram/nft/\(slug)", concealed: false, external: false)
             }
         }
         
@@ -3806,7 +3806,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 return
             }
             if case let .user(peer) = peer, let username = peer.addressName {
-                strongSelf.openShareLink(url: "https://t.me/\(username)")
+                strongSelf.openShareLink(url: "https://stormgram/\(username)")
             }
         })
     }
@@ -5113,7 +5113,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                                 return
                             }
 
-                            let link = "tg://settings/\(item.id)"
+                            let link = "stormgram://settings/\(item.id)"
                             let items: [ContextMenuItem] = [
                                 .action( ContextMenuActionItem(
                                     text: "Copy Link",
@@ -5716,7 +5716,13 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 }
                 if !sectionHeight.isZero && !self.state.isEditing {
                     contentHeight += sectionHeight
-                    contentHeight += sectionSpacing
+                    // PolySRV: the per-server account blocks sit a little
+                    // closer together than the app's own sections.
+                    if let polySrvSectionId = sectionId as? String, polySrvSectionId.hasPrefix("polysrv-accounts-"), !polySrvSectionId.hasPrefix("polysrv-accounts-last-") {
+                        contentHeight += 4.0
+                    } else {
+                        contentHeight += sectionSpacing
+                    }
                 }
             }
             var removeRegularSections: [AnyHashable] = []

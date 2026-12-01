@@ -260,6 +260,35 @@ public class UnauthorizedAccount {
         self.networkEngineStateDisposable.dispose()
     }
     
+    public func polySrvApplyServer(accountManager: AccountManager<TelegramAccountManagerTypes>, serverId: String) -> Signal<UnauthorizedAccount, NoError> {
+        PolySrvServers.shared.setServer(id: serverId, forAccount: self.id)
+        Logger.shared.log("PolySRV", "apply server \(serverId) for account \(self.id.int64)")
+        
+        let keychain = makeExclusiveKeychain(id: self.id, postbox: self.postbox)
+        return accountManager.transaction { transaction -> (LocalizationSettings?, ProxySettings?, NetworkEngineInputs) in
+            return (transaction.getSharedData(SharedDataKeys.localizationSettings)?.get(LocalizationSettings.self), transaction.getSharedData(SharedDataKeys.proxySettings)?.get(ProxySettings.self), networkEngineInputs(transaction: transaction))
+        }
+        |> mapToSignal { localizationSettings, proxySettings, networkEngine -> Signal<(LocalizationSettings?, ProxySettings?, NetworkSettings?, AppConfiguration, NetworkEngineInputs), NoError> in
+            return self.postbox.transaction { transaction -> (LocalizationSettings?, ProxySettings?, NetworkSettings?, AppConfiguration, NetworkEngineInputs) in
+                return (localizationSettings, proxySettings, transaction.getPreferencesEntry(key: PreferencesKeys.networkSettings)?.get(NetworkSettings.self), transaction.getPreferencesEntry(key: PreferencesKeys.appConfiguration)?.get(AppConfiguration.self) ?? .defaultValue, networkEngine)
+            }
+        }
+        |> mapToSignal { localizationSettings, proxySettings, networkSettings, appConfiguration, networkEngine -> Signal<UnauthorizedAccount, NoError> in
+            #if DEBUG
+            let defaultDatacenterId: Int = 1
+            #else
+            let defaultDatacenterId: Int = 2
+            #endif
+            let datacenterId = PolySrvServers.shared.server(forAccount: self.id)?.mainDcId ?? defaultDatacenterId
+            return initializedNetwork(accountId: self.id, arguments: self.networkArguments, supplementary: false, datacenterId: datacenterId, keychain: keychain, basePath: self.basePath, testingEnvironment: self.testingEnvironment, languageCode: localizationSettings?.primaryComponent.languageCode, proxySettings: proxySettings, networkSettings: networkSettings, networkEngine: networkEngine, phoneNumber: nil, useRequestTimeoutTimers: false, appConfiguration: appConfiguration)
+            |> map { network in
+                let updated = UnauthorizedAccount(accountManager: accountManager, networkArguments: self.networkArguments, id: self.id, rootPath: self.rootPath, basePath: self.basePath, testingEnvironment: self.testingEnvironment, postbox: self.postbox, network: network)
+                updated.shouldBeServiceTaskMaster.set(self.shouldBeServiceTaskMaster.get())
+                return updated
+            }
+        }
+    }
+    
     public func changedMasterDatacenterId(accountManager: AccountManager<TelegramAccountManagerTypes>, masterDatacenterId: Int32) -> Signal<UnauthorizedAccount, NoError> {
         if masterDatacenterId == Int32(self.network.datacenterId) {
             return .single(self)
@@ -393,10 +422,11 @@ public func accountWithId(accountManager: AccountManager<TelegramAccountManagerT
                         }
                         
                         #if DEBUG
-                        let initialDatacenterId: Int = 1
+                        let defaultInitialDatacenterId: Int = 1
                         #else
-                        let initialDatacenterId: Int = 2
+                        let defaultInitialDatacenterId: Int = 2
                         #endif
+                        let initialDatacenterId: Int = PolySrvServers.shared.server(forAccount: id).flatMap { $0.isTelegram ? nil : $0.mainDcId } ?? defaultInitialDatacenterId
                         
                         return initializedNetwork(accountId: id, arguments: networkArguments, supplementary: supplementary, datacenterId: initialDatacenterId, keychain: keychain, basePath: path, testingEnvironment: beginWithTestingEnvironment, languageCode: localizationSettings?.primaryComponent.languageCode, proxySettings: proxySettings, networkSettings: networkSettings, networkEngine: networkEngine, phoneNumber: nil, useRequestTimeoutTimers: useRequestTimeoutTimers, appConfiguration: appConfig)
                         |> map { network -> AccountResult in

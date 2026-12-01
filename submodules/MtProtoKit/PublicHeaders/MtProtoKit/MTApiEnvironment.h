@@ -75,6 +75,17 @@
 @property (nonatomic) NSDictionary * _Nullable datacenterAddressOverrides;
 @property (nonatomic) NSString * _Nullable accessHostOverride;
 
+// PolySRV: a self-hosted server's RSA public key (PEM) replaces the built-in
+// one for non-CDN datacenters, and datacenterOptionsLocked stops a fixed
+// server's endpoints from being rewritten by help.getConfig.
+@property (nonatomic) NSString * _Nullable customServerPublicKey;
+@property (nonatomic) bool datacenterOptionsLocked;
+
+// PolySRV: the network is being built for a different server (host:port), so
+// the persisted datacenter keys, addresses and tokens of the previous server
+// must not be reloaded. Consumed once by MTContext when its keychain is set.
+@property (nonatomic) bool datacenterStateReset;
+
 @property (nonatomic, strong, readonly) MTSocksProxySettings * _Nullable socksProxySettings;
 @property (nonatomic, strong, readonly) MTNetworkSettings * _Nullable networkSettings;
 

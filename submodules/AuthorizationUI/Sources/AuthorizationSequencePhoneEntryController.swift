@@ -388,9 +388,13 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
         let (_, _, number) = self.controllerNode.codeAndNumber
         if !number.isEmpty {
             let logInNumber = cleanPhoneNumber(self.controllerNode.currentNumber, removePlus: true)
+            // PolySRV: a number is only 'already authorized' on the server it
+            // is already on. The same number on another server (a custom one
+            // next to the official cloud) is a new account and goes through.
+            let polySrvTargetScope = PolySrvServers.scope(for: self.account.flatMap { PolySrvServers.shared.server(forAccount: $0.id) })
             var existing: (String, AccountRecordId)?
             for (number, id, isTestingEnvironment) in self.otherAccountPhoneNumbers.1 {
-                if isTestingEnvironment == self.isTestingEnvironment && cleanPhoneNumber(number, removePlus: true) == logInNumber {
+                if isTestingEnvironment == self.isTestingEnvironment && cleanPhoneNumber(number, removePlus: true) == logInNumber && PolySrvServers.shared.boundScope(forAccount: id) == polySrvTargetScope {
                     existing = (number, id)
                 }
             }

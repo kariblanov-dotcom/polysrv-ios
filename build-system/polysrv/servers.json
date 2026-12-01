@@ -13,6 +13,21 @@
       "restrictToTcp": false,
       "rsaPublicKey": "",
       "dc": []
+    },
+    {
+      "id": "stormgram",
+      "name": "StormGram",
+      "description": "StormGram server",
+      "host": "31.77.16.194",
+      "port": 2398,
+      "rsaPublicKey": "-----BEGIN RSA PUBLIC KEY-----\nMIIBCgKCAQEA4Bd+iyOUgYb3hlUYSYEaQU4JXsTlCUTgO9mqYGK9OqcWtpZ7f/Wc\nY31VKYPbfWElCFzztEJJe5u9HPtLny+3WPVF/e9nGeIPFPvMXFmG0rv67pgqqKxl\n0i/nJsIsoxAEOqaLcoiO5zCO7NNb2P27FTTlKg3QrzoWnqqrOIBdZOrlq3Zggeug\nYBBdBbD4/UqfqU8T4Pmj+DpJ89R4xgZzhpSAzvJskFhNZ/SMmHBPj08CX50BYnr0\n8pKri59AeVmzyZI+Hemwj2cJDh0//kBQ6cbnVTmsnhizQsfqIXdbZ+hBl2r7l3HV\nqXNF407CR9NogtE+JYCg8x4M3r493o49dQIDAQAB\n-----END RSA PUBLIC KEY-----",
+      "isTelegram": false,
+      "isOfficial": false,
+      "multiDc": false,
+      "mainDcId": 2,
+      "restrictToTcp": false,
+      "logoPath": "",
+      "dc": []
     }
   ]
 }

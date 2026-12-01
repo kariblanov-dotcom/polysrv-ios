@@ -2,6 +2,7 @@
 
 #import <MtProtoKit/MTLogging.h>
 #import <MtProtoKit/MTContext.h>
+#import <MtProtoKit/MTApiEnvironment.h>
 #import <MtProtoKit/MTProto.h>
 #import <MtProtoKit/MTSerialization.h>
 #import <MtProtoKit/MTSessionInfo.h>
@@ -260,7 +261,12 @@ typedef enum {
             _stage = MTDatacenterAuthStagePQ;
         }
     } else {
-        _publicKeys = defaultPublicKeys(!mtProto.context.isTestingEnvironment);
+        NSString *customKey = mtProto.context.apiEnvironment.customServerPublicKey;
+        if (customKey.length != 0) {
+            _publicKeys = @[[[MTDatacenterAuthPublicKey alloc] initWithPublicKey:customKey]];
+        } else {
+            _publicKeys = defaultPublicKeys(!mtProto.context.isTestingEnvironment);
+        }
         _stage = MTDatacenterAuthStagePQ;
     }
     

@@ -557,6 +557,39 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             apiEnvironment = apiEnvironment.withUpdatedNetworkSettings((networkSettings ?? NetworkSettings.defaultSettings).mtNetworkSettings)
             apiEnvironment.accessHostOverride = networkSettings?.backupHostOverride
             
+            // PolySRV: force file logging so a connection problem can be read from the app's
+            // Documents; a release build otherwise keeps it off.
+            Logger.shared.logToFile = true
+            
+            // PolySRV: a non-Telegram account points every datacenter at its
+            // own server. The public key replaces the built-in one for non-CDN
+            // datacenters, and a single-machine server locks its endpoints so
+            // help.getConfig cannot rewrite them.
+            let polySrvServer = PolySrvServers.shared.server(forAccount: accountId)
+            // PolySRV: a server chosen before the account existed (the picker that
+            // precedes adding one) is bound to it on its first network, so the
+            // choice sticks to that account and the pending value is never handed
+            // to another account that has no binding of its own.
+            PolySrvServers.shared.bindPendingIfNeeded(forAccount: accountId)
+            if let polySrvServer = polySrvServer, !polySrvServer.isTelegram {
+                apiEnvironment.customServerPublicKey = polySrvServer.rsaPublicKey.isEmpty ? nil : polySrvServer.rsaPublicKey
+                apiEnvironment.datacenterOptionsLocked = !polySrvServer.multiDc
+                Logger.shared.log("PolySRV", "account \(accountId.int64): server=\(polySrvServer.id) dc=\(polySrvServer.mainDcId) endpoint=\(polySrvServer.endpoint) keyLen=\(polySrvServer.rsaPublicKey.count) locked=\(!polySrvServer.multiDc)")
+            }
+            
+            // PolySRV: when an account's network is built for a different server
+            // (host:port), the previous server's persisted datacenter keys, addresses
+            // and tokens must be dropped before the context loads them: otherwise the
+            // handshake presents the old server's permanent key and the new server
+            // answers -404 without ever replacing it. This is the reset desktop's
+            // restoreServer performs for a server switch.
+            let polySrvScope = PolySrvServers.scope(for: polySrvServer)
+            if PolySrvServers.shared.appliedScope(forAccount: accountId) != polySrvScope {
+                apiEnvironment.datacenterStateReset = true
+                PolySrvServers.shared.setAppliedScope(polySrvScope, forAccount: accountId)
+                Logger.shared.log("PolySRV", "reset datacenter state for scope \(polySrvScope)")
+            }
+            
             var appDataUpdatedImpl: ((Data?) -> Void)?
             let syncValue = Atomic<Data?>(value: nil)
             let appDataDisposable = (arguments.appData
@@ -574,10 +607,12 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
                 }
             }
             
-            let useTempAuthKeys: Bool = true
+            // PolySRV: a self-hosted server may not implement temporary (PFS) keys, and
+            // with them on the main session waits for an ephemeral key it can never bind.
+            let useTempAuthKeys: Bool = (polySrvServer?.isTelegram ?? true)
             
             let context = MTContext(serialization: serialization, encryptionProvider: arguments.encryptionProvider, apiEnvironment: apiEnvironment, isTestingEnvironment: testingEnvironment, useTempAuthKeys: useTempAuthKeys)
-            context.refreshesTemporaryKeys = !supplementary
+            context.refreshesTemporaryKeys = !supplementary && useTempAuthKeys
             
             if let networkSettings = networkSettings {
                 let useNetworkFramework: Bool
@@ -598,6 +633,11 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
                 }
             }
 
+            if #available(iOS 12.0, macOS 14.0, *) {
+                context.makeTcpConnectionInterface = { delegate, delegateQueue in
+                    return NetworkFrameworkTcpConnectionInterface(delegate: delegate, delegateQueue: delegateQueue)
+                }
+            }
             let baseTcpConnectionInterfaceFactory = context.makeTcpConnectionInterface
             let isAppExtension = Bundle.main.bundlePath.hasSuffix(".appex")
             let initialActiveServer = proxySettings?.effectiveActiveServer
@@ -627,8 +667,17 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
                 ]
             }
             
-            for (id, ips) in seedAddressList {
-                context.setSeedAddressSetForDatacenterWithId(id, seedAddressSet: MTDatacenterAddressSet(addressList: ips.map { MTDatacenterAddress(ip: $0, port: 443, preferForMedia: false, restrictToTcp: false, cdn: false, preferForProxy: false, secret: nil) }))
+            if let polySrvServer = polySrvServer, !polySrvServer.isTelegram {
+                // Desktop parity: a server with no explicit DC table maps its one
+                // machine onto datacenters 1...5 so media and migration keep working.
+                let polySrvDcIds: [Int] = polySrvServer.dataCenters.isEmpty ? [1, 2, 3, 4, 5] : polySrvServer.dataCenters.map { $0.id }
+                for dcId in polySrvDcIds {
+                    context.setSeedAddressSetForDatacenterWithId(dcId, seedAddressSet: MTDatacenterAddressSet(addressList: [MTDatacenterAddress(ip: polySrvServer.host(forDataCenterId: dcId), port: UInt16(polySrvServer.port(forDataCenterId: dcId)), preferForMedia: false, restrictToTcp: polySrvServer.restrictToTcp, cdn: false, preferForProxy: false, secret: nil)]))
+                }
+            } else {
+                for (id, ips) in seedAddressList {
+                    context.setSeedAddressSetForDatacenterWithId(id, seedAddressSet: MTDatacenterAddressSet(addressList: ips.map { MTDatacenterAddress(ip: $0, port: 443, preferForMedia: false, restrictToTcp: false, cdn: false, preferForProxy: false, secret: nil) }))
+                }
             }
             
             context.keychain = keychain

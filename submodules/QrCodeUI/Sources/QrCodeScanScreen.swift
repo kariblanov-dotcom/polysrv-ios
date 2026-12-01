@@ -605,9 +605,9 @@ private final class QrCodeScanScreenNode: ViewControllerTracingNode, ASScrollVie
             let filteredCodes: [CameraCode]
             switch strongSelf.subject {
                 case .authTransfer:
-                    filteredCodes = codes.filter { $0.message.hasPrefix("tg://") }
+                    filteredCodes = codes.filter { $0.message.hasPrefix("stormgram://") }
                 case .peer:
-                    filteredCodes = codes.filter { $0.message.hasPrefix("https://t.me/") || $0.message.hasPrefix("t.me/") }
+                    filteredCodes = codes.filter { $0.message.hasPrefix("https://stormgram/") || $0.message.hasPrefix("stormgram/") || $0.message.hasPrefix("https://t.me/") || $0.message.hasPrefix("t.me/") }
                 case .cryptoAddress:
                     filteredCodes = codes.filter { normalizedTonQrValue($0.message) != nil }
                 case .custom:

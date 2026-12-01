@@ -397,6 +397,13 @@ public final class Logger {
     }
     
     public func shortLog(_ tag: String, _ what: @autoclosure () -> String) {
+        // PolySRV: the critical log (critlog-*.txt) is written whether or not
+        // file logging is on, so it follows the same flag. With the default
+        // (off) this build writes no log-* and no critlog-* file; turning
+        // file logging on in the Debug settings turns this back on with it.
+        if !self.logToFile {
+            return
+        }
         let string = what()
         
         var rawTime = time_t()

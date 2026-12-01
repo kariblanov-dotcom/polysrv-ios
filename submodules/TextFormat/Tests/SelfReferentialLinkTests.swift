@@ -53,7 +53,7 @@ final class SelfReferentialLinkTests: XCTestCase {
 
     /// A Telegram deep-link marker (mention / date) is never a plain URL a user typed.
     func test_telegramMarkers_areNotSelfReferential() {
-        XCTAssertFalse(chatInputLinkIsSelfReferential(text: "Alice", url: "tg://user?id=1"))
+        XCTAssertFalse(chatInputLinkIsSelfReferential(text: "Alice", url: "stormgram://user?id=1"))
     }
 
     // MARK: - Stripping over a ChatInputContent

@@ -224,19 +224,22 @@ extension PeerInfoScreenNode {
                 guard let strongSelf = self else {
                     return
                 }
-                var maximumAvailableAccounts: Int = 3
+                // PolySRV: the cap is desktop's and counts every server:
+                // min(premium + 20, 50), not the official cloud's 3-or-4.
+                var premiumCount: Int = 0
                 if accountAndPeer?.1.isPremium == true && !strongSelf.context.account.testingEnvironment {
-                    maximumAvailableAccounts = 4
+                    premiumCount += 1
                 }
                 var count: Int = 1
                 for (accountContext, peer, _) in accountsAndPeers {
                     if !accountContext.account.testingEnvironment {
                         if peer.isPremium {
-                            maximumAvailableAccounts = 4
+                            premiumCount += 1
                         }
                         count += 1
                     }
                 }
+                let maximumAvailableAccounts = PolySrvServers.maximumAccountCount(premiumCount: premiumCount)
                 
                 if count >= maximumAvailableAccounts {
                     var replaceImpl: ((ViewController) -> Void)?
@@ -292,7 +295,7 @@ extension PeerInfoScreenNode {
             guard !url.isEmpty else {
                 return
             }
-            self.context.sharedContext.openExternalUrl(context: self.context, urlContext: .generic, url: url, forceExternal: !url.hasPrefix("tg://") && !url.contains("?start="), presentationData: self.context.sharedContext.currentPresentationData.with({$0}), navigationController: controller.navigationController as? NavigationController, dismissInput: {})
+            self.context.sharedContext.openExternalUrl(context: self.context, urlContext: .generic, url: url, forceExternal: !url.hasPrefix("stormgram://") && !url.contains("?start="), presentationData: self.context.sharedContext.currentPresentationData.with({$0}), navigationController: controller.navigationController as? NavigationController, dismissInput: {})
         case .stars:
             if let starsContext = self.controller?.starsContext {
                 push(self.context.sharedContext.makeStarsTransactionsScreen(context: self.context, starsContext: starsContext))

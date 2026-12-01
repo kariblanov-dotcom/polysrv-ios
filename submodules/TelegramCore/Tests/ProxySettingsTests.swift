@@ -72,40 +72,40 @@ final class ProxySettingsTests: XCTestCase {
 
     func testWebProxyLinksAreStrictAndCanonical() throws {
         let secret = "000102030405060708090a0b0c0d0e0f"
-        let settings = try XCTUnwrap(parseWebProxySettingsLink("tg://webproxy?server=PROXY.EXAMPLE.COM&secret=\(secret)"))
+        let settings = try XCTUnwrap(parseWebProxySettingsLink("stormgram://webproxy?server=PROXY.EXAMPLE.COM&secret=\(secret)"))
         XCTAssertEqual(settings.host, "proxy.example.com")
         XCTAssertEqual(settings.port, 443)
-        XCTAssertEqual(webProxySettingsLink(settings), "https://t.me/webproxy?server=proxy.example.com&secret=\(secret)")
+        XCTAssertEqual(webProxySettingsLink(settings), "https://stormgram/webproxy?server=proxy.example.com&secret=\(secret)")
         XCTAssertEqual(parseWebProxySettingsLink(try XCTUnwrap(webProxySettingsLink(settings))), settings)
 
-        XCTAssertNil(parseWebProxySettingsLink("https://t.me/webproxy?server=proxy.example.com&server=other.example.com&secret=\(secret)"))
+        XCTAssertNil(parseWebProxySettingsLink("https://stormgram/webproxy?server=proxy.example.com&server=other.example.com&secret=\(secret)"))
         // Unknown items and a trailing "&" are ignored rather than making the link dead.
-        XCTAssertEqual(parseWebProxySettingsLink("https://t.me/webproxy?server=proxy.example.com&secret=\(secret)&extra=1"), settings)
-        XCTAssertEqual(parseWebProxySettingsLink("https://t.me/webproxy?server=proxy.example.com&secret=\(secret)&"), settings)
-        XCTAssertNil(parseWebProxySettingsLink("https://t.me:8443/webproxy?server=proxy.example.com&secret=\(secret)"))
-        XCTAssertNil(parseWebProxySettingsLink("https://user@t.me/webproxy?server=proxy.example.com&secret=\(secret)"))
-        XCTAssertNil(parseWebProxySettingsLink("tg://webproxy?server=proxy.example.com%2F%2Fpath&secret=\(secret)"))
-        XCTAssertNil(parseWebProxySettingsLink("tg://webproxy?server=proxy.example.com%2Fpa.th&secret=\(secret)"))
-        XCTAssertNil(parseWebProxySettingsLink("tg://webproxy?server=proxy.example.com&secret=00"))
+        XCTAssertEqual(parseWebProxySettingsLink("https://stormgram/webproxy?server=proxy.example.com&secret=\(secret)&extra=1"), settings)
+        XCTAssertEqual(parseWebProxySettingsLink("https://stormgram/webproxy?server=proxy.example.com&secret=\(secret)&"), settings)
+        XCTAssertNil(parseWebProxySettingsLink("https://stormgram:8443/webproxy?server=proxy.example.com&secret=\(secret)"))
+        XCTAssertNil(parseWebProxySettingsLink("https://user@stormgram/webproxy?server=proxy.example.com&secret=\(secret)"))
+        XCTAssertNil(parseWebProxySettingsLink("stormgram://webproxy?server=proxy.example.com%2F%2Fpath&secret=\(secret)"))
+        XCTAssertNil(parseWebProxySettingsLink("stormgram://webproxy?server=proxy.example.com%2Fpa.th&secret=\(secret)"))
+        XCTAssertNil(parseWebProxySettingsLink("stormgram://webproxy?server=proxy.example.com&secret=00"))
 
-        let idna = try XCTUnwrap(parseWebProxySettingsLink("tg://webproxy?server=BÜCHER.example&secret=\(secret)"))
+        let idna = try XCTUnwrap(parseWebProxySettingsLink("stormgram://webproxy?server=BÜCHER.example&secret=\(secret)"))
         XCTAssertEqual(idna.host, "xn--bcher-kva.example")
     }
 
     func testWebProxyLinkIsDistinguishableFromAnMtpLink() throws {
         let secret = "000102030405060708090a0b0c0d0e0f"
-        let web = try XCTUnwrap(parseWebProxySettingsLink("tg://webproxy?server=proxy.example.com&secret=\(secret)"))
+        let web = try XCTUnwrap(parseWebProxySettingsLink("stormgram://webproxy?server=proxy.example.com&secret=\(secret)"))
         guard case .web = web.connection else {
             return XCTFail("expected .web, got \(web.connection)")
         }
         // A regular proxy link must never resolve through the WEB parser.
-        XCTAssertNil(parseWebProxySettingsLink("tg://proxy?server=proxy.example.com&port=443&secret=\(secret)"))
-        XCTAssertNil(parseWebProxySettingsLink("https://t.me/proxy?server=proxy.example.com&port=443&secret=\(secret)"))
+        XCTAssertNil(parseWebProxySettingsLink("stormgram://proxy?server=proxy.example.com&port=443&secret=\(secret)"))
+        XCTAssertNil(parseWebProxySettingsLink("https://stormgram/proxy?server=proxy.example.com&port=443&secret=\(secret)"))
     }
 
     func testWebProxyLinkAcceptsADdPaddedSecret() throws {
         let secret = "dd000102030405060708090a0b0c0d0e0f"
-        let web = try XCTUnwrap(parseWebProxySettingsLink("tg://webproxy?server=proxy.example.com&secret=\(secret)"))
+        let web = try XCTUnwrap(parseWebProxySettingsLink("stormgram://webproxy?server=proxy.example.com&secret=\(secret)"))
         XCTAssertEqual(web.connection, .web(secret: Data([0xdd] + (0 ..< 16).map(UInt8.init)), path: ""))
     }
 
@@ -113,52 +113,52 @@ final class ProxySettingsTests: XCTestCase {
     /// always use `server`." Real deployments emit the `host` form.
     func testWebProxyLinkAcceptsHostAsALegacyAliasForServer() throws {
         let secret = "dddeb5753b0a4ee7043f5ad53c9da03cee"
-        let viaHost = try XCTUnwrap(parseWebProxySettingsLink("https://t.me/webproxy?host=tproxy.remindbot.ai&secret=\(secret)"))
+        let viaHost = try XCTUnwrap(parseWebProxySettingsLink("https://stormgram/webproxy?host=tproxy.remindbot.ai&secret=\(secret)"))
         XCTAssertEqual(viaHost.host, "tproxy.remindbot.ai")
         XCTAssertEqual(viaHost.port, 443)
         XCTAssertEqual(viaHost.connection, .web(secret: try XCTUnwrap(parseWebProxySecret(secret)), path: ""))
         XCTAssertEqual(webProxySecretString(try XCTUnwrap(parseWebProxySecret(secret))), secret)
 
-        let viaServer = try XCTUnwrap(parseWebProxySettingsLink("https://t.me/webproxy?server=tproxy.remindbot.ai&secret=\(secret)"))
+        let viaServer = try XCTUnwrap(parseWebProxySettingsLink("https://stormgram/webproxy?server=tproxy.remindbot.ai&secret=\(secret)"))
         XCTAssertEqual(viaHost, viaServer)
 
-        // tg:// form too.
-        XCTAssertEqual(parseWebProxySettingsLink("tg://webproxy?host=tproxy.remindbot.ai&secret=\(secret)"), viaHost)
+        // stormgram:// form too.
+        XCTAssertEqual(parseWebProxySettingsLink("stormgram://webproxy?host=tproxy.remindbot.ai&secret=\(secret)"), viaHost)
 
         // Emitted links still use `server`, never `host`.
-        XCTAssertEqual(webProxySettingsLink(viaHost), "https://t.me/webproxy?server=tproxy.remindbot.ai&secret=\(secret)")
+        XCTAssertEqual(webProxySettingsLink(viaHost), "https://stormgram/webproxy?server=tproxy.remindbot.ai&secret=\(secret)")
 
         // The alias must not loosen the one-address rule the other tests pin.
-        XCTAssertNil(parseWebProxySettingsLink("https://t.me/webproxy?host=a.example.com&server=b.example.com&secret=\(secret)"))
-        XCTAssertNil(parseWebProxySettingsLink("https://t.me/webproxy?host=a.example.com&host=b.example.com&secret=\(secret)"))
-        XCTAssertEqual(parseWebProxySettingsLink("https://t.me/webproxy?host=a.example.com&secret=\(secret)&extra=1")?.host, "a.example.com")
+        XCTAssertNil(parseWebProxySettingsLink("https://stormgram/webproxy?host=a.example.com&server=b.example.com&secret=\(secret)"))
+        XCTAssertNil(parseWebProxySettingsLink("https://stormgram/webproxy?host=a.example.com&host=b.example.com&secret=\(secret)"))
+        XCTAssertEqual(parseWebProxySettingsLink("https://stormgram/webproxy?host=a.example.com&secret=\(secret)&extra=1")?.host, "a.example.com")
     }
 
     func testWebProxyLinksCarryTheBasePath() throws {
         let plain = "000102030405060708090a0b0c0d0e0f"
         let marked = "cAABAgMEBQYHCAkKCwwNDg8"
-        let settings = try XCTUnwrap(parseWebProxySettingsLink("tg://webproxy?server=PROXY.EXAMPLE.COM%2Fdobry-cola-super-app&secret=\(marked)"))
+        let settings = try XCTUnwrap(parseWebProxySettingsLink("stormgram://webproxy?server=PROXY.EXAMPLE.COM%2Fdobry-cola-super-app&secret=\(marked)"))
         XCTAssertEqual(settings.webProxyAddress, "proxy.example.com/dobry-cola-super-app")
         XCTAssertEqual(settings.port, 443)
         XCTAssertEqual(settings.connection, .web(secret: Data(0 ..< 16), path: "dobry-cola-super-app"))
         XCTAssertEqual(
             webProxySettingsLink(settings),
-            "https://t.me/webproxy?server=proxy.example.com%2Fdobry-cola-super-app&secret=\(marked)"
+            "https://stormgram/webproxy?server=proxy.example.com%2Fdobry-cola-super-app&secret=\(marked)"
         )
         XCTAssertEqual(parseWebProxySettingsLink(try XCTUnwrap(webProxySettingsLink(settings))), settings)
 
-        let cased = try XCTUnwrap(parseWebProxySettingsLink("tg://webproxy?server=proxy.example.com%2FMy-App&secret=\(marked)"))
+        let cased = try XCTUnwrap(parseWebProxySettingsLink("stormgram://webproxy?server=proxy.example.com%2FMy-App&secret=\(marked)"))
         XCTAssertEqual(cased.webProxyAddress, "proxy.example.com/My-App")
         XCTAssertNotEqual(cased, settings)
 
         // A path-bearing link must use the marked form; the plain hex there is rejected so
         // that no link exists which an older client would take for a pathless proxy on an
         // empty host (BASE_PATH.md §3).
-        XCTAssertNil(parseWebProxySettingsLink("tg://webproxy?server=proxy.example.com%2Fdobry-cola-super-app&secret=\(plain)"))
+        XCTAssertNil(parseWebProxySettingsLink("stormgram://webproxy?server=proxy.example.com%2Fdobry-cola-super-app&secret=\(plain)"))
         // A root link keeps the plain secret, and still accepts the marked form.
         XCTAssertEqual(
-            webProxySettingsLink(try XCTUnwrap(parseWebProxySettingsLink("tg://webproxy?server=proxy.example.com&secret=\(marked)"))),
-            "https://t.me/webproxy?server=proxy.example.com&secret=\(plain)"
+            webProxySettingsLink(try XCTUnwrap(parseWebProxySettingsLink("stormgram://webproxy?server=proxy.example.com&secret=\(marked)"))),
+            "https://stormgram/webproxy?server=proxy.example.com&secret=\(plain)"
         )
     }
 
@@ -182,7 +182,7 @@ final class ProxySettingsTests: XCTestCase {
         for items in [
             [URLQueryItem(name: "server", value: "a.example.com"), URLQueryItem(name: "secret", value: secret), URLQueryItem(name: "extra", value: "1")],
             [URLQueryItem(name: "utm_source", value: "x"), URLQueryItem(name: "server", value: "a.example.com"), URLQueryItem(name: "secret", value: secret)],
-            try XCTUnwrap(URLComponents(string: "tg://webproxy?server=a.example.com&secret=\(secret)&")?.queryItems)
+            try XCTUnwrap(URLComponents(string: "stormgram://webproxy?server=a.example.com&secret=\(secret)&")?.queryItems)
         ] {
             XCTAssertEqual(parseWebProxyLinkQueryItems(items)?.host, "a.example.com", "\(items)")
         }
@@ -202,7 +202,7 @@ final class ProxySettingsTests: XCTestCase {
 
     /// The exact derivation `deploy/install.sh` performs, pinned by BASE_PATH.md §3.
     func testMarkedSecretVector() throws {
-        let settings = try XCTUnwrap(parseWebProxySettingsLink("tg://webproxy?server=example.com%2Fphcf2vfe7zgbrslg&secret=cIVhlEBk_HMMv6RHNWLY7Fk"))
+        let settings = try XCTUnwrap(parseWebProxySettingsLink("stormgram://webproxy?server=example.com%2Fphcf2vfe7zgbrslg&secret=cIVhlEBk_HMMv6RHNWLY7Fk"))
         XCTAssertEqual(settings.webProxyAddress, "example.com/phcf2vfe7zgbrslg")
         guard case let .web(secret, _) = settings.connection else {
             return XCTFail("expected .web, got \(settings.connection)")

@@ -476,6 +476,21 @@ static void copyKeychainDictionaryKey(NSString * _Nonnull group, NSString * _Non
         
         if (_keychain != nil)
         {
+            if (_apiEnvironment.datacenterStateReset) {
+                // PolySRV: this account's network is being built for another
+                // server (host:port). Drop the previous server's datacenter
+                // keys, addresses, selected schemes, tokens and scheme stats so
+                // the loads below start empty and the new seeds, RSA key and
+                // lock take over. This is desktop's restoreServer reset.
+                [keychain removeObjectForKey:@"datacenterAuthInfoById" group:@"persistent"];
+                [keychain removeObjectForKey:@"datacenterAddressSetById" group:@"persistent"];
+                [keychain removeObjectForKey:@"datacenterManuallySelectedSchemeById_v1" group:@"persistent"];
+                [keychain removeObjectForKey:@"authTokenById" group:@"persistent"];
+                [keychain removeObjectForKey:@"transportSchemeStats_v1" group:@"temp"];
+                if (MTLogEnabled()) {
+                    MTLog(@"[MTContext#%" PRIxPTR ": datacenter state reset for the new server]", (intptr_t)self);
+                }
+            }
             NSNumber *nGlobalTimeDifference = [keychain numberForKey:@"globalTimeDifference" group:@"temp"];
             if (nGlobalTimeDifference != nil)
                 _globalTimeDifference = [nGlobalTimeDifference doubleValue];
@@ -682,6 +697,14 @@ static void copyKeychainDictionaryKey(NSString * _Nonnull group, NSString * _Non
 {
     [[MTContext contextQueue] dispatchOnQueue:^
     {
+        if (_apiEnvironment.datacenterOptionsLocked) {
+            // PolySRV: a fixed single-machine server owns its endpoints; a
+            // server-pushed help.getConfig list must not replace them.
+            if (MTLogEnabled()) {
+                MTLog(@"[MTContext#%" PRIxPTR ": ignoring address set for %d (datacenter options locked)]", (intptr_t)self, datacenterId);
+            }
+            return;
+        }
         if (addressSet != nil && datacenterId != 0)
         {
             if (MTLogEnabled()) {
@@ -759,6 +782,8 @@ static void copyKeychainDictionaryKey(NSString * _Nonnull group, NSString * _Non
 - (void)addAddressForDatacenterWithId:(NSInteger)datacenterId address:(MTDatacenterAddress *)address
 {
     if (address == nil || datacenterId == 0)
+        return;
+    if (_apiEnvironment.datacenterOptionsLocked)
         return;
     
     [[MTContext contextQueue] dispatchOnQueue:^
@@ -1039,6 +1064,15 @@ static void copyKeychainDictionaryKey(NSString * _Nonnull group, NSString * _Non
     [[MTContext contextQueue] dispatchOnQueue:^
     {
         MTDatacenterAddressSet *addressSet = _datacenterAddressSetById[@(datacenterId)];
+        if (_apiEnvironment.datacenterOptionsLocked) {
+            // PolySRV: prefer the seeded (server) addresses over anything
+            // loaded from the keychain for a locked, fixed server.
+            MTDatacenterAddressSet *seedAddressSet = _datacenterSeedAddressSetById[@(datacenterId)];
+            if (seedAddressSet != nil && seedAddressSet.addressList.count != 0) {
+                result = seedAddressSet;
+                return;
+            }
+        }
         if (addressSet != nil && addressSet.addressList.count != 0) {
             result = _datacenterAddressSetById[@(datacenterId)];
         } else {
@@ -1936,6 +1970,12 @@ static void copyKeychainDictionaryKey(NSString * _Nonnull group, NSString * _Non
 }
 
 - (void)checkIfLoggedOut:(NSInteger)datacenterId {
+    if (_apiEnvironment.datacenterOptionsLocked) {
+        // PolySRV: a self-hosted server may not support the temporary-key bind this
+        // check makes, and a rejected bind would be read as the permanent key being
+        // gone, resetting it in a loop. Skip the probe for a fixed server.
+        return;
+    }
     [[MTContext contextQueue] dispatchOnQueue:^{
         MTDatacenterAuthInfo *authInfo = [self authInfoForDatacenterWithId:datacenterId selector:MTDatacenterAuthInfoSelectorPersistent];
         if (authInfo == nil || authInfo.authKey == nil) {
